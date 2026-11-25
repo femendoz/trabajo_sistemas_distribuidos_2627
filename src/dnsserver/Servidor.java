@@ -1,0 +1,46 @@
+package dnsserver;
+
+import java.io.IOException;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.SocketException;
+
+public class Servidor {
+
+	// CONSTANTES
+	
+	private static final int PUERTO = 5300;
+	private static final int LONG_MAX_UDP = 512;	// Tamaño máximo de mensaje DNS por UDP
+	
+	public static void main(String[] args) {
+		try(DatagramSocket datagramSocket = new DatagramSocket(PUERTO)){
+			System.out.println("Esuchando UDP en el puerto: " + PUERTO);
+			atenderPeticion(datagramSocket);
+		} 
+		catch (SocketException e) {
+			System.out.println("ERROR al abrir el puerto " + PUERTO);
+			System.out.println(e.getMessage());
+			e.printStackTrace();
+		}
+	}
+	
+	private static void atenderPeticion(DatagramSocket socket) {
+		while(!socket.isClosed()) {
+			try {
+				byte[] buffer = new byte[LONG_MAX_UDP];
+				DatagramPacket paqueteUDPCliente = new DatagramPacket(buffer, buffer.length);
+				socket.receive(paqueteUDPCliente);
+				
+				System.out.println("========================\n" + 
+						"Recibidos " + paqueteUDPCliente.getLength() + "bytes desde " + 
+						paqueteUDPCliente.getAddress().getHostAddress() + ":" + paqueteUDPCliente.getPort());
+			} catch (IOException e) {
+				if(!socket.isClosed()) {
+					System.out.println("ERROR al recibir un datagrama");
+					System.out.println(e.getMessage());
+				}
+				e.printStackTrace();
+			}
+		}
+	}
+}
