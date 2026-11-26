@@ -32,8 +32,9 @@ public class Servidor {
 				socket.receive(paqueteUDPCliente);
 				
 				System.out.println("========================\n" + 
-						"Recibidos " + paqueteUDPCliente.getLength() + "bytes desde " + 
+						"Recibidos " + paqueteUDPCliente.getLength() + " bytes desde " + 
 						paqueteUDPCliente.getAddress().getHostAddress() + ":" + paqueteUDPCliente.getPort());
+				System.out.print(traduccionHex(paqueteUDPCliente.getData(), paqueteUDPCliente.getLength()));
 			} catch (IOException e) {
 				if(!socket.isClosed()) {
 					System.out.println("ERROR al recibir un datagrama");
@@ -42,5 +43,29 @@ public class Servidor {
 				e.printStackTrace();
 			}
 		}
+	}
+	
+	private static String traduccionHex(byte[] datos, int longitud) {
+		String resultado = "";
+		
+		for (int contLinea = 0; contLinea < longitud; contLinea += 16) {
+			String hex = "";
+			String ascii = "";
+			
+			for (int contByte = contLinea; contByte < contLinea + 16; contByte++) {
+				if (contByte < longitud) {
+					int sinSigno = datos[contByte] & 0xFF; // Convierto el byte con signo a byte sin signo
+					hex += String.format("%02x ", sinSigno); // Escribo el byte en hex, con un espacio al final (para separar los caracteres)
+					// Si el caracter es imprimible lo muestro, y si no, escribo "."
+					if (sinSigno >= 32 && sinSigno < 127) {
+						ascii += (char) sinSigno;
+					} else ascii += ".";
+				} else hex += "   ";
+			}
+			
+			resultado += String.format("%04x ", contLinea) + hex + " " + ascii + "\n";
+		}
+		
+		return resultado;
 	}
 }
