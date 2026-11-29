@@ -11,7 +11,6 @@ public class Servidor {
 	
 	private static final int PUERTO = 5300;
 	private static final int LONG_MAX_UDP = 512;	// Tamaño máximo de mensaje DNS por UDP
-	private static final int LONG_CABECERA_DNS = 12; // La cabecera DNS son 6 campos de 2 bytes
 	
 	public static void main(String[] args) {
 		try(DatagramSocket datagramSocket = new DatagramSocket(PUERTO)){
@@ -37,13 +36,10 @@ public class Servidor {
 						paqueteUDPCliente.getAddress().getHostAddress() + ":" + paqueteUDPCliente.getPort());
 				System.out.print(traduccionHex(paqueteUDPCliente.getData(), paqueteUDPCliente.getLength()));
 				
-				if(paqueteUDPCliente.getLength() < LONG_CABECERA_DNS) {
-					System.out.println("DATAGRAMA DESCARTADO (solo tiene " + paqueteUDPCliente.getLength() + " bytes");
-				}
-				else {
-					int id = leerDosBytes(paqueteUDPCliente.getData(), 0);
-					System.out.println("ID = " + id);
-				}
+				MensajeDns mensajeDns = new MensajeDns(paqueteUDPCliente.getData(), paqueteUDPCliente.getLength());
+				System.out.println(mensajeDns);
+			} catch (IllegalArgumentException e) {
+				System.out.println("Datagrama descartado: " + e.getMessage());
 			} catch (IOException e) {
 				if(!socket.isClosed()) {
 					System.out.println("ERROR al recibir un datagrama");
@@ -76,12 +72,5 @@ public class Servidor {
 		}
 		
 		return resultado;
-	}
-	
-	private static int leerDosBytes(byte[] datos, int posicion) {
-		int primero = datos[posicion] & 0xFF; // Convierto el byte con signo a byte sin signo
-		int segundo = datos[posicion + 1] & 0xFF;
-		
-		return primero * 256 + segundo;
 	}
 }
