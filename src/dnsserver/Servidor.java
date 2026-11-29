@@ -12,6 +12,9 @@ public class Servidor {
 	private static final int PUERTO = 5300;
 	private static final int LONG_MAX_UDP = 512;	// Tamaño máximo de mensaje DNS por UDP
 	
+	// De momento devolvemos a todas las consultas de tipo A  la IP 10.1.2.3.
+	private static final byte[] IP = {10, 1, 2, 3};
+	
 	public static void main(String[] args) {
 		try(DatagramSocket datagramSocket = new DatagramSocket(PUERTO)){
 			System.out.println("Esuchando UDP en el puerto: " + PUERTO);
@@ -37,15 +40,36 @@ public class Servidor {
 				System.out.print(traduccionHex(paqueteUDPCliente.getData(), paqueteUDPCliente.getLength()));
 				
 				MensajeDns mensajeDns = new MensajeDns(paqueteUDPCliente.getData(), paqueteUDPCliente.getLength());
+				
+				// Mostramos la petición
 				System.out.println(mensajeDns);
+				
+				//Mostramos respuesta (vacía)
+				if(mensajeDns.esConsulta()) {
+					byte[] respuesta;
+					
+					if(mensajeDns.getTipo() == MensajeDns.TIPO_A) {
+						respuesta = mensajeDns.construirRespuestaA(paqueteUDPCliente.getData(), IP);
+					} else respuesta = mensajeDns.construirRespuestaVacia(paqueteUDPCliente.getData());
+					
+					DatagramPacket paqueteUDPRespuesta = new DatagramPacket(respuesta, respuesta.length, paqueteUDPCliente.getAddress(), paqueteUDPCliente.getPort());
+					socket.send(paqueteUDPRespuesta);
+					
+					System.out.println("Respuesta del servidor enviada (" + respuesta.length + " bytes)");
+					System.out.println(traduccionHex(respuesta, respuesta.length));
+				} else System.out.println("AVISO no es una consulta");
+				
 			} catch (IllegalArgumentException e) {
 				System.out.println("Datagrama descartado: " + e.getMessage());
+			} catch(RuntimeException e) {
+				System.out.println("ERROR al procesar un datagrama");
+				e.printStackTrace();
 			} catch (IOException e) {
 				if(!socket.isClosed()) {
-					System.out.println("ERROR al recibir un datagrama");
+					System.out.println("ERROR de estrada/salida de un datagrama");
 					System.out.println(e.getMessage());
+					e.printStackTrace();
 				}
-				e.printStackTrace();
 			}
 		}
 	}
