@@ -1,5 +1,6 @@
 package dnsserver;
 
+import java.io.File;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -15,7 +16,16 @@ public class Servidor {
 	// De momento devolvemos a todas las consultas de tipo A  la IP 10.1.2.3.
 	private static final byte[] IP = {10, 1, 2, 3};
 	
+	// FICHERO XML QUE CONTIENE LAS ZONAS QUE CONTIENE EL SERVIDOR	
+	private static final String FICHERO_ZONAS = "config/zonas.xml";
+	
 	public static void main(String[] args) {
+		try {
+		Zonas zonas = new Zonas(new File(FICHERO_ZONAS));
+		System.out.println("Fichero XML cargado: " +  FICHERO_ZONAS);
+		System.out.println("Número de zonas: " + zonas.getNumZonas());
+		System.out.println("Número de hosts: " + zonas.getNumHosts());
+		
 		try(DatagramSocket datagramSocket = new DatagramSocket(PUERTO)){
 			System.out.println("Esuchando UDP en el puerto: " + PUERTO);
 			atenderPeticion(datagramSocket);
@@ -24,6 +34,10 @@ public class Servidor {
 			System.out.println("ERROR al abrir el puerto " + PUERTO);
 			System.out.println(e.getMessage());
 			e.printStackTrace();
+		}
+		} catch (IllegalArgumentException e) {
+			System.out.println("ERROR en " + FICHERO_ZONAS + ". " + e.getMessage());
+			return;
 		}
 	}
 	
