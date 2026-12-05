@@ -1,0 +1,12 @@
+<!ELEMENT zonas (zona+)>
+
+<!ELEMENT zona (host*)>
+<!ATTLIST zona
+	dominio CDATA #REQUIRED>
+	
+<!ELEMENT host (ip+)>
+<!ATTLIST host
+	nombre ID #REQUIRED
+	ttl CDATA "60">
+	
+<!ELEMENT ip (#PCDATA)>
