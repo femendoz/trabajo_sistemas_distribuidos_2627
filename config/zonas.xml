@@ -5,18 +5,18 @@
 <!-- CAMBIAR EL CONTENIDO CUANDO FUNCIONE -->
 <!-- #################################### -->
 	<zona dominio="testCero">
-		<host nombre="CeroDiez">
+		<host nombre="CeroDiez.testCero">
 			<ip>10.0.0.10</ip>
 		</host>
 		
-		<host nombre="CeroVeinte.local" ttl="15">
+		<host nombre="CeroVeinte.testCero" ttl="15">
 			<ip>10.0.0.10</ip>
 			<ip>10.0.0.21</ip>
 		</host>
 	</zona>
 	
 	<zona dominio="testUno">
-		<host nombre="UnoUno">
+		<host nombre="UnoUno.testUno">
 			<ip>10.0.1.1</ip>
 		</host>
 	</zona>

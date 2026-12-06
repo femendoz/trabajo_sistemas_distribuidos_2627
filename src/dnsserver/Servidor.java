@@ -24,6 +24,7 @@ public class Servidor {
 		Zonas zonas = new Zonas(new File(FICHERO_ZONAS));
 		System.out.println("Fichero XML cargado: " +  FICHERO_ZONAS);
 		System.out.println("Número de zonas: " + zonas.getNumZonas());
+		System.out.println(zonas);
 		System.out.println("Número de hosts: " + zonas.getNumHosts());
 		
 		try(DatagramSocket datagramSocket = new DatagramSocket(PUERTO)){

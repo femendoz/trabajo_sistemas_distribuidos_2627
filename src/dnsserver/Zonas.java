@@ -2,6 +2,10 @@ package dnsserver;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -14,9 +18,10 @@ import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;
 
 public class Zonas {
-
-	private int numZonas;
-	private int numHosts;
+	
+	private int TTL_POR_DEFECTO = 60;
+	private Map<String, Host> hosts = new HashMap<String, Host>();
+	private List<String> dominios = new ArrayList<String>();
 	
 	public Zonas(File fichero) {
 		Document doc = parsear(fichero);
@@ -26,31 +31,26 @@ public class Zonas {
 		if(!raiz.getNodeName().equals("zonas")) {
 			throw new IllegalArgumentException("El elemento raíz de" + fichero + " tiene que ser <zonas>, pero es <" + raiz.getNodeName() + ">");
 		}
-		
-		numZonas = contarHijos(raiz, "zona");
-		if(numZonas == 0) {
-			throw new IllegalArgumentException("No hay  ninguna zona en el XML " + fichero);
+		if(contarHijos(raiz, "zona") == 0) {
+			throw new IllegalArgumentException("No hay ninguna <zona> en " + fichero);
 		}
-		
-		NodeList zonas = raiz.getElementsByTagName("zona");
-		for(int i = 0; i < zonas.getLength(); i++) {
-			Element zona = (Element) zonas.item(i);
-			if(zona.getAttribute("dominio").trim().length() == 0) {
+				
+		NodeList zonasXml = raiz.getElementsByTagName("zona");
+		for(int i = 0; i < zonasXml.getLength(); i++) {
+			Element zona = (Element) zonasXml.item(i);
+			String dominio = zona.getAttribute("dominio").trim().toLowerCase();
+			if(dominio.length() == 0) {
 				throw new IllegalArgumentException("Hay alguna <zona> en " + fichero + " sin el atributo dominio");
 			}
+			dominios.add(dominio);
 			
-			numHosts = contarHijos(zona, "host");
-			
-			NodeList hosts = zona.getElementsByTagName("host");
-			for(i = 0; i < hosts.getLength(); i++) {
-				Element host = (Element) hosts.item(i);
-				String nombre = host.getAttribute("nombre").trim();
-				if(nombre.isEmpty()) {
-					throw new IllegalArgumentException("Hay un <host> en " + fichero + " sin el atrinuto nombre");
+			NodeList hostsXml = zona.getElementsByTagName("host");
+			for(int j = 0; j < hostsXml.getLength(); j++) {
+				Host host = leerHost((Element) hostsXml.item(j), dominio);
+				if(hosts.containsKey(host.getNombre())) {
+					throw new IllegalArgumentException("Host " + host.getNombre() + " repetido en " + fichero);
 				}
-				if(contarHijos(host, "ip") == 0) {
-					throw new IllegalArgumentException("El host " + nombre + " de " + fichero + "mp tiene asociada ninguna <ip>");
-				}
+				hosts.put(host.getNombre(), host);
 			}
 		}
 	}
@@ -86,11 +86,83 @@ public class Zonas {
 	}
 	
 	public int getNumZonas() {
-		return numZonas;
+		return dominios.size();
 	}
 	
 	public int getNumHosts() {
-		return numHosts;
+		return hosts.size();
 	}
 
+	private Host leerHost(Element hostXml, String dominio) {
+		String nombre = hostXml.getAttribute("nombre").trim().toLowerCase();
+		if(nombre.length() == 0) {
+			throw new IllegalArgumentException("Hay un <host> sin el atributo nombre (en la zona " + dominio + ")");
+		}
+		
+		if(!nombre.equals(dominio) && !nombre.endsWith("." + dominio)) {
+			throw new IllegalArgumentException("El host " + nombre + " no pertenece a la zona " + dominio);
+		}
+		
+		int ttl = leerTtl(hostXml.getAttribute("ttl"), nombre);
+		
+		if(contarHijos(hostXml, "ip") == 0) {
+			throw new IllegalArgumentException("El host " + nombre + "no tiene ninguna <ip>");
+		}
+		NodeList ipsXml = hostXml.getElementsByTagName("ip");
+		byte[][] ips = new byte[ipsXml.getLength()][];
+		for(int i = 0; i < ips.length; i++) {
+			ips[i] = leerIp(ipsXml.item(i).getTextContent().trim(), nombre);
+		}
+		return new Host(nombre, ttl, ips);
+	}
+
+	private int leerTtl(String segundos, String host) {
+		if(segundos.trim().length() == 0) {
+			return TTL_POR_DEFECTO;
+		}
+		else {
+			int ttl;
+			try {
+				ttl = Integer.parseInt(segundos.trim());
+			} catch(NumberFormatException e) {
+				throw new IllegalArgumentException("El ttl de " + host + "no es un número (" + segundos + ")");
+			}
+			if(ttl < 0) {
+				throw new IllegalArgumentException("El ttl de " + host + " tiene que ser un entero no negativo");
+			}
+			return ttl;
+		}
+	}
+	
+	private byte[] leerIp(String ipTexto, String host) {
+		String[] octetos = ipTexto.split("\\.");
+		if(octetos.length != 4 || ipTexto.endsWith(".")) {
+			throw new IllegalArgumentException("Ip no válida en " + host + "(" + ipTexto + ")");
+		}
+		
+		byte[] ip = new byte[4];
+		int valor;
+			for (int i = 0; i < 4; i++) {
+				try {
+					valor = Integer.parseInt(octetos[i]);
+				} catch (NumberFormatException e) {
+					throw new IllegalArgumentException("Ip no válida en " + host + "(" + ipTexto + ")");
+				}
+				if(valor < 0 || valor > 255) {
+					throw new IllegalArgumentException("Ip no válida en " + host + "(" + ipTexto + ")");
+				}
+				
+				ip[i] = (byte) valor;
+			}
+		return ip;
+	}
+	
+	public String toString() {
+		String zonas = "";
+		for(Host host : hosts.values()) {
+			zonas += host + "\n";
+		}
+		return zonas;
+	}
+	
 }
