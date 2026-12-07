@@ -156,6 +156,10 @@ public class MensajeDns {
 	public int getTipo() {
 		return tipo;
 	}
+	
+	public int getClase() {
+		return clase;
+	}
 
 	public String getNombreTipo() {
 		switch (tipo) {

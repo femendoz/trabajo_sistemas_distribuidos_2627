@@ -11,13 +11,17 @@ public class ResolutorConsulta {
 
 	private static final int LONG_MAX_UDP = 512; // Tamaño máximo de mensaje DNS por UDP
 	private static final int TIEMPO_MAX_EXTERNO_MS = 3000; // Tiempo máximo que esperamos a la respuesta del DNS externo -> 3s
+	private static final int TTL_CACHE_SEGUNDOS = 60; // TTL de las entradas en caché
+	private static final int INTERVALO_PURGA_SEGUNDOS = 30; // Frecuencia del timer de purga de las entradas caché
 	
 	private final Zonas zonas;
 	private final InetSocketAddress dnsExterno; // Incluye la dirección y puerto del dns externo
+	private final Cache cache;
 	
 	public ResolutorConsulta(Zonas zonas, InetSocketAddress dnsExterno) {
 		this.zonas = zonas;
 		this.dnsExterno = dnsExterno;
+		this.cache = new Cache(TTL_CACHE_SEGUNDOS, INTERVALO_PURGA_SEGUNDOS);
 	}
 	
 	public byte[] resolver(byte[] datos, int longitud) {
@@ -41,7 +45,7 @@ public class ResolutorConsulta {
 		
 		Host host = zonas.buscar(mensaje.getNombre());
 		if(host != null) {
-			System.out.println("Zona: " + mensaje.getNombre());
+			System.out.println("[ORIGEN: ZONA] Respuesta local para: " + mensaje.getNombre());
 			
 			if(mensaje.getTipo() == MensajeDns.TIPO_A) {
 				return mensaje.construirRespuestaA(datos, host.getIps(), host.getTtl(), true);
@@ -49,19 +53,28 @@ public class ResolutorConsulta {
 		}
 		
 		if(zonas.perteneceAZona(mensaje.getNombre())) { // Es una de nuestras zonas, pero no existe ese nombre
-			System.out.println("En la zona no exsiste el nombre: " + mensaje.getNombre());
+			System.out.println("[ORIGEN: ZONA] En la zona local no exsiste el nombre: " + mensaje.getNombre());
 			return mensaje.construirRespuestaVacia(datos, MensajeDns.RCOD_NXDOMAIN, true);
+		}
+		
+		// Caché local
+		
+		byte[] respuestaCache = cache.obtener(mensaje.getNombre(), mensaje.getTipo(), mensaje.getClase());
+		if(respuestaCache != null) {
+			System.out.println("[ORIGEN: CACHÉ] Acierto de caché para " + mensaje.getNombre());
+			return mensaje.adaptarRespuesta(respuestaCache); // Para sustituir el Id por el de la consulta
 		}
 		
 		// Ahora hacemos el reenvio al dns externo
 		
 		byte[] respuestaExterna = reenviar(mensaje, datos);		
 		if(respuestaExterna == null) {
-			System.out.println("ERROR, el dns externo no responde");
+			System.out.println("[ORIGEN: REENVÍO] ERROR, el dns externo no responde");
 			return mensaje.construirRespuestaVacia(datos, MensajeDns.RCOD_SERVFAIL, false);
 		}
 		else {
-			System.out.println("Reenviando " + mensaje.getNombre());
+			System.out.println("[ORIGEN: REENVÍO] Reenviando " + mensaje.getNombre());
+			cache.guardar(mensaje.getNombre(), mensaje.getTipo(), mensaje.getClase(), respuestaExterna);
 			return mensaje.adaptarRespuesta(respuestaExterna);
 		}
 	}
