@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
+import java.net.InetSocketAddress;
 import java.net.SocketException;
 
 public class Servidor {
@@ -15,30 +16,36 @@ public class Servidor {
 
 	// FICHERO XML QUE CONTIENE LAS ZONAS QUE CONTIENE EL SERVIDOR
 	private static final String FICHERO_ZONAS = "config/zonas.xml";
+	
+	// DNS EXTERNO
+	private static final String DNS_EXTERNO = "8.8.8.8";
+	private static final int PUERTO_DNS_EXTERNO = 53;
 
 	public static void main(String[] args) {
+		Zonas zonas;
 		try {
-			Zonas zonas = new Zonas(new File(FICHERO_ZONAS));
+			zonas = new Zonas(new File(FICHERO_ZONAS));
+			
 			System.out.println("Fichero XML cargado: " + FICHERO_ZONAS);
 			System.out.println("Número de zonas: " + zonas.getNumZonas());
 			System.out.println(zonas);
 			System.out.println("Número de hosts: " + zonas.getNumHosts());
-
-			try (DatagramSocket datagramSocket = new DatagramSocket(PUERTO)) {
-				System.out.println("Esuchando UDP en el puerto: " + PUERTO);
-				atenderPeticion(datagramSocket, zonas);
-			} catch (SocketException e) {
-				System.out.println("ERROR al abrir el puerto " + PUERTO);
-				System.out.println(e.getMessage());
-				e.printStackTrace();
-			}
 		} catch (IllegalArgumentException e) {
 			System.out.println("ERROR en " + FICHERO_ZONAS + ". " + e.getMessage());
 			return;
 		}
+		
+		ResolutorConsulta resolutorConsulta = new ResolutorConsulta(zonas, new InetSocketAddress(DNS_EXTERNO, PUERTO_DNS_EXTERNO));
+		try(DatagramSocket datagramSocket = new DatagramSocket(PUERTO)){
+			System.out.println("Servidor escuchando en el puerto " + PUERTO);
+			atenderPeticion(datagramSocket, resolutorConsulta);
+		} catch (SocketException e) {
+			System.out.println("ERROR al abrir el puerto " + PUERTO);
+			System.out.println(e.getMessage());
+		}
 	}
 
-	private static void atenderPeticion(DatagramSocket socket, Zonas zonas) {
+	private static void atenderPeticion(DatagramSocket socket, ResolutorConsulta resolutor) {
 		while (!socket.isClosed()) {
 			try {
 				byte[] buffer = new byte[LONG_MAX_UDP];
@@ -49,45 +56,16 @@ public class Servidor {
 						"========================\n" + "Recibidos " + paqueteUDPCliente.getLength() + " bytes desde "
 								+ paqueteUDPCliente.getAddress().getHostAddress() + ":" + paqueteUDPCliente.getPort());
 				System.out.print(traduccionHex(paqueteUDPCliente.getData(), paqueteUDPCliente.getLength()));
-
-				MensajeDns mensajeDns = new MensajeDns(paqueteUDPCliente.getData(), paqueteUDPCliente.getLength());
-
-				// Mostramos la petición
-				System.out.println(mensajeDns);
-
-				// Mostramos respuesta (vacía)
-				if (mensajeDns.esConsulta()) {
-					Host host = zonas.buscar(mensajeDns.getNombre());
-					byte[] respuesta;
-
-					if (host != null) {
-						if (mensajeDns.getTipo() == MensajeDns.TIPO_A) {
-							respuesta = mensajeDns.construirRespuestaA(paqueteUDPCliente.getData(), host.getIps(),
-									host.getTtl(), true);
-						} else
-							respuesta = mensajeDns.construirRespuestaVacia(paqueteUDPCliente.getData(),
-									MensajeDns.RCOD_NOERROR, true); // El nombre existe, pero no tiene registros de ese
-																	// tipo
-					} else if (zonas.perteneceAZona(mensajeDns.getNombre())) {
-						respuesta = mensajeDns.construirRespuestaVacia(paqueteUDPCliente.getData(),
-								MensajeDns.RCOD_NXDOMAIN, true); // Es de una de nuestras zonas, pero ese nombre no
-																	// existe
-					} else
-						respuesta = mensajeDns.construirRespuestaVacia(paqueteUDPCliente.getData(),
-								MensajeDns.RCOD_NOERROR, false); // No es de ninguna de nuestras zonas: de momento,
-																	// respuesta vacía
-
-					DatagramPacket paqueteUDPRespuesta = new DatagramPacket(respuesta, respuesta.length,
-							paqueteUDPCliente.getAddress(), paqueteUDPCliente.getPort());
-					socket.send(paqueteUDPRespuesta);
-
-					System.out.println("Respuesta del servidor enviada (" + respuesta.length + " bytes)");
+				
+				byte[] respuesta = resolutor.resolver(paqueteUDPCliente.getData(), paqueteUDPCliente.getLength());
+				if(respuesta != null) {
+					DatagramPacket paqueteRespuesta = new DatagramPacket(respuesta, respuesta.length, paqueteUDPCliente.getAddress(), paqueteUDPCliente.getPort());
+					socket.send(paqueteRespuesta);
+					
+					System.out.println("Resùesta del servidor enviada (son " + respuesta.length + " bytes)");
 					System.out.println(traduccionHex(respuesta, respuesta.length));
-				} else
-					System.out.println("AVISO no es una consulta");
+				}
 
-			} catch (IllegalArgumentException e) {
-				System.out.println("Datagrama descartado: " + e.getMessage());
 			} catch (RuntimeException e) {
 				System.out.println("ERROR al procesar un datagrama");
 				e.printStackTrace();

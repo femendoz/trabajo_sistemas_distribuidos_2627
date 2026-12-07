@@ -24,9 +24,10 @@ public class MensajeDns {
 
 	private static final int LONG_REGISTRO_A = 16; // Tamaño del registro la respuesta (tipo A)
 
-	// CÓDIDPS DE RERSULTADO
+	// CÓDIGOS DE RERSULTADO
 	public static final int RCOD_NOERROR = 0; // Sin error
 	public static final int RCOD_NXDOMAIN = 3; // El nombre no existe
+	public static final int RCOD_SERVFAIL = 2; // El servidor no ha podido resolver la consulta
 
 	// CONSTRUCTOR Y MÉTODOS
 
@@ -234,6 +235,41 @@ public class MensajeDns {
 			}
 		}
 
+		return respuesta;
+	}
+	
+	public byte[] construirConsultaParaReenvio(byte[] datosConsulta) {
+		// Copiamos la pregunta hasta el final de la consulta
+		byte[] consulta = Arrays.copyOf(datosConsulta, finPregunta);
+		
+		escribirDosBytes(consulta, 2, 0x0100); // Bit 8 -> pedimos que nos resuelva la consulta
+		escribirDosBytes(consulta, 6, 0); // Num respuestas
+		escribirDosBytes(consulta, 8, 0); // Num de registros de autoridad
+		escribirDosBytes(consulta, 10, 0); // Num de registros adicionales
+		
+		return consulta;
+	}
+	
+	public boolean mismoId(byte[] respuestaExterna) {
+		return leerDosBytes(respuestaExterna, 0) == id;
+	}
+	
+	public byte[] adaptarRespuesta(byte[] respuestaExterna) {
+		byte[] respuesta = Arrays.copyOf(respuestaExterna, respuestaExterna.length);
+		escribirDosBytes(respuesta, 0, id);
+		
+		int flagsExterna = leerDosBytes(respuestaExterna, 2);
+		int codigo = flagsExterna % 16; // Código de resultado del DNS externo -> loos 4 últimos bits
+		int flagsRespuesta = 0x8000 | 0x0080 | codigo; //Respuesta con resolición disponiblo y el mismo código
+		
+		if(resolicionDeseada()) {
+			flagsRespuesta = flagsRespuesta | 0x0100;
+		}
+		if((flagsExterna / 512) % 2 == 1) {
+			flagsRespuesta = flagsRespuesta | 0x0200; // Bit 9 (TC) -> lo dejamos como en la respuesta externa
+		}
+		
+		escribirDosBytes(respuesta, 2, flagsRespuesta);
 		return respuesta;
 	}
 }
