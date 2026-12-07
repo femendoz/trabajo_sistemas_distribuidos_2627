@@ -4,8 +4,12 @@ import java.io.File;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketException;
+import java.util.Arrays;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class Servidor {
 
@@ -13,9 +17,12 @@ public class Servidor {
 
 	private static final int PUERTO = 5300;
 	private static final int LONG_MAX_UDP = 512; // Tamaño máximo de mensaje DNS por UDP
+	public static final int NUM_HILOS = 10; // Número máximo de hilos para atendes las peticiones concurrentemente
 
 	// FICHERO XML QUE CONTIENE LAS ZONAS QUE CONTIENE EL SERVIDOR
 	private static final String FICHERO_ZONAS = "config/zonas.xml";
+	
+	private static final String FICHERO_BLOQUEO = "config/bloqueo.txt";
 	
 	// DNS EXTERNO
 	private static final String DNS_EXTERNO = "8.8.8.8";
@@ -35,36 +42,52 @@ public class Servidor {
 			return;
 		}
 		
-		ResolutorConsulta resolutorConsulta = new ResolutorConsulta(zonas, new InetSocketAddress(DNS_EXTERNO, PUERTO_DNS_EXTERNO));
+		Bloqueo bloqueo =new Bloqueo(new File(FICHERO_BLOQUEO));
+		
+		Estadisticas estadisticas = new Estadisticas();
+		ResolutorConsulta resolutorConsulta = new ResolutorConsulta(zonas, new InetSocketAddress(DNS_EXTERNO, PUERTO_DNS_EXTERNO), estadisticas, bloqueo);
+		
+		// Creamos pool de hilos para procesamiento condurrente de consultas UDP
+		ExecutorService pool = Executors.newFixedThreadPool(LONG_MAX_UDP);
+		
 		try(DatagramSocket datagramSocket = new DatagramSocket(PUERTO)){
 			System.out.println("Servidor escuchando en el puerto " + PUERTO);
-			atenderPeticion(datagramSocket, resolutorConsulta);
+			atenderPeticionesConcurrentemente(datagramSocket, resolutorConsulta, pool);
 		} catch (SocketException e) {
 			System.out.println("ERROR al abrir el puerto " + PUERTO);
 			System.out.println(e.getMessage());
+		} finally{
+			pool.shutdown();
 		}
 	}
 
-	private static void atenderPeticion(DatagramSocket socket, ResolutorConsulta resolutor) {
+	private static void atenderPeticionesConcurrentemente(DatagramSocket socket, ResolutorConsulta resolutor, ExecutorService pool) {
 		while (!socket.isClosed()) {
 			try {
 				byte[] buffer = new byte[LONG_MAX_UDP];
 				DatagramPacket paqueteUDPCliente = new DatagramPacket(buffer, buffer.length);
 				socket.receive(paqueteUDPCliente);
-
-				System.out.println(
-						"========================\n" + "Recibidos " + paqueteUDPCliente.getLength() + " bytes desde "
-								+ paqueteUDPCliente.getAddress().getHostAddress() + ":" + paqueteUDPCliente.getPort());
-				System.out.print(traduccionHex(paqueteUDPCliente.getData(), paqueteUDPCliente.getLength()));
-				
-				byte[] respuesta = resolutor.resolver(paqueteUDPCliente.getData(), paqueteUDPCliente.getLength());
-				if(respuesta != null) {
-					DatagramPacket paqueteRespuesta = new DatagramPacket(respuesta, respuesta.length, paqueteUDPCliente.getAddress(), paqueteUDPCliente.getPort());
-					socket.send(paqueteRespuesta);
 					
-					System.out.println("Resùesta del servidor enviada (son " + respuesta.length + " bytes)");
-					System.out.println(traduccionHex(respuesta, respuesta.length));
-				}
+					// Copiamos los bytes recibidos para que la tarea de cada hilo tenga sus propios datos (aislados)
+					final byte[] datosPeticion = Arrays.copyOf(paqueteUDPCliente.getData(), paqueteUDPCliente.getLength());
+					final InetAddress clienteAddress = paqueteUDPCliente.getAddress();
+					final int clientePort = paqueteUDPCliente.getPort();
+					
+					pool.execute(new Runnable() {
+						public void run(){
+							byte[] respuesta = resolutor.resolver(datosPeticion, datosPeticion.length);
+							
+							if(respuesta != null){
+								try {
+									DatagramPacket paqueteRespuesta = new DatagramPacket(respuesta,  respuesta.length, clienteAddress, clientePort);
+							socket.send(paqueteRespuesta);		
+								} catch (IOException e) {
+									System.out.println("ERROR al enviar la respuesta al cliente: " + e.getMessage());
+							}
+						}
+							System.out.println(resolutor.getEstadisticas());
+						}
+					});
 
 			} catch (RuntimeException e) {
 				System.out.println("ERROR al procesar un datagrama");

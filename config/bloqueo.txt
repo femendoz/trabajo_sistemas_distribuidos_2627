@@ -1,0 +1,4 @@
+# Lista de dominios bloqueados
+badexample.com
+anuncios.test
+tracker.malware.org
