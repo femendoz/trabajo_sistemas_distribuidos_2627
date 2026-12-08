@@ -182,75 +182,41 @@ public class Zonas {
 		}
 		return zonas;
 	}
-	
+
 	public synchronized void recargarZonas(File fichero) {
 		Document doc = parsear(fichero);
 		Element raiz = doc.getDocumentElement();
-		
-		if(!raiz.getNodeName().equals("zonas")) {
-			throw new IllegalArgumentException("El elemento raiz del xml " + fichero.getPath() + " tiene que ser <zonas>");
+
+		if (!raiz.getNodeName().equals("zonas")) {
+			throw new IllegalArgumentException(
+					"El elemento raiz del xml " + fichero.getPath() + " tiene que ser <zonas>");
 		}
-		if(contarHijos(raiz, "zona") == 0) {
+		if (contarHijos(raiz, "zona") == 0) {
 			throw new IllegalArgumentException("No hay ninguna <zona> en " + fichero.getPath());
 		}
-		
+
 		Map<String, Host> nuevosHosts = new HashMap<>();
 		List<String> nuevosDominios = new ArrayList<>();
-		
+
 		NodeList zonasXml = raiz.getElementsByTagName("zona");
-		for(int i = 0; i < zonasXml.getLength(); i++) {
+		for (int i = 0; i < zonasXml.getLength(); i++) {
 			Element zona = (Element) zonasXml.item(i);
 			String dominio = zona.getAttribute("dominio").trim().toLowerCase();
 			nuevosDominios.add(dominio);
-			
+
 			NodeList hostsXml = zona.getElementsByTagName("host");
-			for(int j = 0; j < hostsXml.getLength(); j++) {
+			for (int j = 0; j < hostsXml.getLength(); j++) {
 				Host host = leerHost((Element) hostsXml.item(j), dominio);
-				if(nuevosHosts.containsKey(host.getNombre())) {
-					throw new IllegalArgumentException("El host " + host.getNombre() + " está repetido en " + fichero.getPath());
+				if (nuevosHosts.containsKey(host.getNombre())) {
+					throw new IllegalArgumentException(
+							"El host " + host.getNombre() + " está repetido en " + fichero.getPath());
 				}
 				nuevosHosts.put(host.getNombre(), host);
 			}
 		}
-		
+
 		hosts = nuevosHosts;
 		this.dominios = nuevosDominios;
 		System.out.println("[REGARGA ZONAS] Zonas recargadas desde " + fichero.getPath());
 	}
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

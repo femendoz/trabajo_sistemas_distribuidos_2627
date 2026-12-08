@@ -3,7 +3,7 @@ package dnsserver;
 public class Estadisticas {
 
 	private int totalConsultas, consultasZona, consultasCache, consultasReenviadas, consultasBloqueadas, consultasError;
-	
+
 	public Estadisticas() {
 		this.totalConsultas = 0;
 		this.consultasZona = 0;
@@ -12,27 +12,27 @@ public class Estadisticas {
 		this.consultasBloqueadas = 0;
 		this.consultasError = 0;
 	}
-	
+
 	public synchronized void incrementarTotal() {
 		this.totalConsultas++;
 	}
-	
+
 	public synchronized void incrementarZona() {
 		this.consultasZona++;
 	}
-	
+
 	public synchronized void incrementarCache() {
 		this.consultasCache++;
 	}
-	
+
 	public synchronized void incrementarReenviadas() {
 		this.consultasReenviadas++;
 	}
-	
+
 	public synchronized void incrementarBloqueadas() {
 		this.consultasBloqueadas++;
 	}
-	
+
 	public synchronized void incrementarError() {
 		this.consultasError++;
 	}
@@ -60,15 +60,11 @@ public class Estadisticas {
 	public synchronized int getConsultasError() {
 		return consultasError;
 	}
-	
+
 	public synchronized String toString() {
-		return "ESTADÍSTICAS: \n" + 
-	"Total: " + this.totalConsultas + 
-	" | Zona: " + this.consultasZona + 
-	" | Caché: " + this.consultasCache + 
-	"| Reenviadas: " + this.consultasReenviadas + 
-	" | Bloqueadas: " + this.consultasBloqueadas + 
-	" | Error: " + this.consultasError;
+		return "ESTADÍSTICAS: \n" + "Total: " + this.totalConsultas + " | Zona: " + this.consultasZona + " | Caché: "
+				+ this.consultasCache + "| Reenviadas: " + this.consultasReenviadas + " | Bloqueadas: "
+				+ this.consultasBloqueadas + " | Error: " + this.consultasError;
 	}
 
 }

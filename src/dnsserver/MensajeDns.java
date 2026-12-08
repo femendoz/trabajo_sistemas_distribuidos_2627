@@ -156,7 +156,7 @@ public class MensajeDns {
 	public int getTipo() {
 		return tipo;
 	}
-	
+
 	public int getClase() {
 		return clase;
 	}
@@ -217,25 +217,26 @@ public class MensajeDns {
 	// Para construir una respuesta con un registro de tipo A. Apunta a la IP
 	// indicada
 	public byte[] construirRespuestaA(byte[] datosConsulta, byte[][] ips, int ttl, boolean autoridad) {
-		
+
 		int ipsAIncluir = ips.length;
 		boolean truncado = false;
-		
+
 		// Si el tamaño es suprerior a 512 bytes -> activamos bit truncado (TC)
-		if(finPregunta + ips.length * LONG_REGISTRO_A > 512) {
-		truncado = true;
-		// Veamos cuantas Ips completas caben en los 512 bytes
-		ipsAIncluir = (512 - finPregunta) / LONG_REGISTRO_A;
+		if (finPregunta + ips.length * LONG_REGISTRO_A > 512) {
+			truncado = true;
+			// Veamos cuantas Ips completas caben en los 512 bytes
+			ipsAIncluir = (512 - finPregunta) / LONG_REGISTRO_A;
 		}
-		
-		byte[] respuesta = construirBaseRespuesta(datosConsulta, ipsAIncluir * LONG_REGISTRO_A, autoridad, RCOD_NOERROR);
-		
-		if(truncado) {
+
+		byte[] respuesta = construirBaseRespuesta(datosConsulta, ipsAIncluir * LONG_REGISTRO_A, autoridad,
+				RCOD_NOERROR);
+
+		if (truncado) {
 			// Activamos el bit 9 -> TC
 			int flags = leerDosBytes(respuesta, 2);
 			escribirDosBytes(respuesta, 2, flags | 0x0200);
 		}
-		
+
 		escribirDosBytes(respuesta, 6, ipsAIncluir); // Escribimos el número de respuestas -> una por cada ip
 		for (int i = 0; i < ipsAIncluir; i++) {
 			if (ips[i].length != 4) {
@@ -259,38 +260,38 @@ public class MensajeDns {
 
 		return respuesta;
 	}
-	
+
 	public byte[] construirConsultaParaReenvio(byte[] datosConsulta) {
 		// Copiamos la pregunta hasta el final de la consulta
 		byte[] consulta = Arrays.copyOf(datosConsulta, finPregunta);
-		
+
 		escribirDosBytes(consulta, 2, 0x0100); // Bit 8 -> pedimos que nos resuelva la consulta
 		escribirDosBytes(consulta, 6, 0); // Num respuestas
 		escribirDosBytes(consulta, 8, 0); // Num de registros de autoridad
 		escribirDosBytes(consulta, 10, 0); // Num de registros adicionales
-		
+
 		return consulta;
 	}
-	
+
 	public boolean mismoId(byte[] respuestaExterna) {
 		return leerDosBytes(respuestaExterna, 0) == id;
 	}
-	
+
 	public byte[] adaptarRespuesta(byte[] respuestaExterna) {
 		byte[] respuesta = Arrays.copyOf(respuestaExterna, respuestaExterna.length);
 		escribirDosBytes(respuesta, 0, id);
-		
+
 		int flagsExterna = leerDosBytes(respuestaExterna, 2);
 		int codigo = flagsExterna % 16; // Código de resultado del DNS externo -> loos 4 últimos bits
-		int flagsRespuesta = 0x8000 | 0x0080 | codigo; //Respuesta con resolición disponiblo y el mismo código
-		
-		if(resolicionDeseada()) {
+		int flagsRespuesta = 0x8000 | 0x0080 | codigo; // Respuesta con resolición disponiblo y el mismo código
+
+		if (resolicionDeseada()) {
 			flagsRespuesta = flagsRespuesta | 0x0100;
 		}
-		if((flagsExterna / 512) % 2 == 1) {
+		if ((flagsExterna / 512) % 2 == 1) {
 			flagsRespuesta = flagsRespuesta | 0x0200; // Bit 9 (TC) -> lo dejamos como en la respuesta externa
 		}
-		
+
 		escribirDosBytes(respuesta, 2, flagsRespuesta);
 		return respuesta;
 	}

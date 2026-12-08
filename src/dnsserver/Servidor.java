@@ -21,9 +21,9 @@ public class Servidor {
 
 	// FICHERO XML QUE CONTIENE LAS ZONAS QUE CONTIENE EL SERVIDOR
 	private static final String FICHERO_ZONAS = "config/zonas.xml";
-	
+
 	private static final String FICHERO_BLOQUEO = "config/bloqueo.txt";
-	
+
 	// DNS EXTERNO
 	private static final String DNS_EXTERNO = "8.8.8.8";
 	private static final int PUERTO_DNS_EXTERNO = 53;
@@ -32,7 +32,7 @@ public class Servidor {
 		Zonas zonas;
 		try {
 			zonas = new Zonas(new File(FICHERO_ZONAS));
-			
+
 			System.out.println("Fichero XML cargado: " + FICHERO_ZONAS);
 			System.out.println("Número de zonas: " + zonas.getNumZonas());
 			System.out.println(zonas);
@@ -41,58 +41,67 @@ public class Servidor {
 			System.out.println("ERROR en " + FICHERO_ZONAS + ". " + e.getMessage());
 			return;
 		}
-		
-		Bloqueo bloqueo =new Bloqueo(new File(FICHERO_BLOQUEO));
-		
+
+		Bloqueo bloqueo = new Bloqueo(new File(FICHERO_BLOQUEO));
+
 		Estadisticas estadisticas = new Estadisticas();
-		ResolutorConsulta resolutorConsulta = new ResolutorConsulta(zonas, new InetSocketAddress(DNS_EXTERNO, PUERTO_DNS_EXTERNO), estadisticas, bloqueo);
-		
+		ResolutorConsulta resolutorConsulta = new ResolutorConsulta(zonas,
+				new InetSocketAddress(DNS_EXTERNO, PUERTO_DNS_EXTERNO), estadisticas, bloqueo);
+
 		// Lanzamos el servidor de administración TCP
 		ServidorAdmin servidorAdmin = new ServidorAdmin(resolutorConsulta, FICHERO_ZONAS);
 		Thread hiloAdmin = new Thread(servidorAdmin, "HiloServidorAdminTcp");
 		hiloAdmin.start();
-		
+
 		// Creamos pool de hilos para procesamiento condurrente de consultas UDP
-		ExecutorService pool = Executors.newFixedThreadPool(LONG_MAX_UDP);
-		
-		try(DatagramSocket datagramSocket = new DatagramSocket(PUERTO)){
+		ExecutorService pool = Executors.newFixedThreadPool(NUM_HILOS);
+
+		// Lanzamos el servidor TCP
+		ServidorTcp servidorTcp = new ServidorTcp(resolutorConsulta, pool);
+		Thread hiloTcp = new Thread(servidorTcp, "Hilo-ServidorDnsTcp");
+		hiloTcp.start();
+
+		try (DatagramSocket datagramSocket = new DatagramSocket(PUERTO)) {
 			System.out.println("Servidor escuchando en el puerto " + PUERTO);
 			atenderPeticionesConcurrentemente(datagramSocket, resolutorConsulta, pool);
 		} catch (SocketException e) {
 			System.out.println("ERROR al abrir el puerto " + PUERTO);
 			System.out.println(e.getMessage());
-		} finally{
+		} finally {
 			pool.shutdown();
 		}
 	}
 
-	private static void atenderPeticionesConcurrentemente(DatagramSocket socket, ResolutorConsulta resolutor, ExecutorService pool) {
+	private static void atenderPeticionesConcurrentemente(DatagramSocket socket, ResolutorConsulta resolutor,
+			ExecutorService pool) {
 		while (!socket.isClosed()) {
 			try {
 				byte[] buffer = new byte[LONG_MAX_UDP];
 				DatagramPacket paqueteUDPCliente = new DatagramPacket(buffer, buffer.length);
 				socket.receive(paqueteUDPCliente);
-					
-					// Copiamos los bytes recibidos para que la tarea de cada hilo tenga sus propios datos (aislados)
-					final byte[] datosPeticion = Arrays.copyOf(paqueteUDPCliente.getData(), paqueteUDPCliente.getLength());
-					final InetAddress clienteAddress = paqueteUDPCliente.getAddress();
-					final int clientePort = paqueteUDPCliente.getPort();
-					
-					pool.execute(new Runnable() {
-						public void run(){
-							byte[] respuesta = resolutor.resolver(datosPeticion, datosPeticion.length);
-							
-							if(respuesta != null){
-								try {
-									DatagramPacket paqueteRespuesta = new DatagramPacket(respuesta,  respuesta.length, clienteAddress, clientePort);
-							socket.send(paqueteRespuesta);		
-								} catch (IOException e) {
-									System.out.println("ERROR al enviar la respuesta al cliente: " + e.getMessage());
+
+				// Copiamos los bytes recibidos para que la tarea de cada hilo tenga sus propios
+				// datos (aislados)
+				final byte[] datosPeticion = Arrays.copyOf(paqueteUDPCliente.getData(), paqueteUDPCliente.getLength());
+				final InetAddress clienteAddress = paqueteUDPCliente.getAddress();
+				final int clientePort = paqueteUDPCliente.getPort();
+
+				pool.execute(new Runnable() {
+					public void run() {
+						byte[] respuesta = resolutor.resolver(datosPeticion, datosPeticion.length);
+
+						if (respuesta != null) {
+							try {
+								DatagramPacket paqueteRespuesta = new DatagramPacket(respuesta, respuesta.length,
+										clienteAddress, clientePort);
+								socket.send(paqueteRespuesta);
+							} catch (IOException e) {
+								System.out.println("ERROR al enviar la respuesta al cliente: " + e.getMessage());
 							}
 						}
-							System.out.println(resolutor.getEstadisticas());
-						}
-					});
+						System.out.println(resolutor.getEstadisticas());
+					}
+				});
 
 			} catch (RuntimeException e) {
 				System.out.println("ERROR al procesar un datagrama");
