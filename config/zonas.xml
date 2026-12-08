@@ -1,23 +1,51 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE zonas SYSTEM "zonas.dtd">
 <zonas>
-	<!-- #################################### -->
-	<!-- CAMBIAR EL CONTENIDO CUANDO FUNCIONE -->
-	<!-- #################################### -->
-	<zona dominio="testCero">
-		<host nombre="CeroDiez.testCero">
-			<ip>10.0.0.10</ip>
+	<!-- Zona Universidad de La Rioja -->
+	<zona dominio="unirioja.es">
+		<host nombre="unirioja.es" ttl="300">
+			<ip>139.47.67.129</ip>
 		</host>
-
-		<host nombre="CeroVeinte.testCero" ttl="15">
-			<ip>10.0.0.20</ip>
-			<ip>10.0.0.21</ip>
+		<host nombre="www.unirioja.es" ttl="300">
+			<ip>139.47.67.129</ip>
 		</host>
 	</zona>
 
-	<zona dominio="testUno">
-		<host nombre="UnoUno.testUno">
-			<ip>10.0.1.1</ip>
+	<!-- Zona Blackboard UniRioja -->
+	<zona dominio="blackboard.com">
+		<host nombre="unirioja.blackboard.com" ttl="300">
+			<ip>69.192.203.20</ip>
+		</host>
+	</zona>
+
+	<!-- Zona DuckDuckGo -->
+	<zona dominio="duck.com">
+		<host nombre="duck.com" ttl="300">
+			<ip>52.142.124.215</ip>
+		</host>
+		<host nombre="www.duck.com" ttl="300">
+			<ip>52.142.124.215</ip>
+		</host>
+	</zona>
+
+	<!-- Zona de Red Local y Pruebas -->
+	<zona dominio="local">
+		<host nombre="servidor.local" ttl="120">
+			<ip>192.168.1.100</ip>
+		</host>
+		<host nombre="router.local" ttl="3600">
+			<ip>192.168.1.1</ip>
+		</host>
+
+		<!-- Host multi-IP privado para probar el truncado UDP y el bit TC -->
+		<host nombre="cluster.local" ttl="60">
+			<ip>10.0.0.1</ip> <ip>10.0.0.2</ip> <ip>10.0.0.3</ip> <ip>10.0.0.4</ip>
+			<ip>10.0.0.5</ip> <ip>10.0.0.6</ip> <ip>10.0.0.7</ip> <ip>10.0.0.8</ip>
+			<ip>10.0.0.9</ip> <ip>10.0.0.10</ip> <ip>10.0.0.11</ip> <ip>10.0.0.12</ip>
+			<ip>10.0.0.13</ip> <ip>10.0.0.14</ip> <ip>10.0.0.15</ip> <ip>10.0.0.16</ip>
+			<ip>10.0.0.17</ip> <ip>10.0.0.18</ip> <ip>10.0.0.19</ip> <ip>10.0.0.20</ip>
+			<ip>10.0.0.21</ip> <ip>10.0.0.22</ip> <ip>10.0.0.23</ip> <ip>10.0.0.24</ip> <ip>10.0.0.25</ip>
+			<ip>10.0.0.26</ip> <ip>10.0.0.27</ip> <ip>10.0.0.28</ip> <ip>10.0.0.29</ip> <ip>10.0.0.30</ip> <ip>10.0.0.31</ip>
 		</host>
 	</zona>
 </zonas>
