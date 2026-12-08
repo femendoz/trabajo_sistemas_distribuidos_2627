@@ -100,7 +100,7 @@ public class ResolutorConsulta {
 		// Caché local
 
 		byte[] respuestaCache = cache.obtener(mensaje.getNombre(), mensaje.getTipo(), mensaje.getClase());
-		if (respuestaCache != null) {
+		if (respuestaCache != null && (esTcp || respuestaCache.length <= LONG_MAX_UDP)) {
 			System.out.println("[ORIGEN: CACHÉ] Acierto de caché para " + mensaje.getNombre());
 			estadisticas.incrementarCache();
 			return mensaje.adaptarRespuesta(respuestaCache); // Para sustituir el Id por el de la consulta

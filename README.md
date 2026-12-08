@@ -1,12 +1,12 @@
 # MiniServidor DNS 
 
-Servidor DNS completo, concurrente y autónomo desarrollado en Java desde cero, sin frameworks ni librerías externas. La aplicación implementa la especificación del protocolo DNS descrita en la norma RFC 1035, soportando comunicación tanto sobre UDP como sobre TCP, truncado de datagramas mediante el flag TC, resolución autoritativa mediante archivos XML de zonas, almacenamiento en caché local con control de tiempo de vida (TTL), reenvío recursivo a servidores raíz/externos, filtrado dinámico de dominios prohibidos y una consola de administración remota basada en TCP.
+Servidor DNS concurrente desarrollado en Java sin frameworks ni librerías externas. Implementa un subconjunto del protocolo DNS: procesa una pregunta por mensaje, genera respuestas locales de tipo A, admite consultas por UDP y TCP, y reenvía las consultas que no resuelve localmente a `8.8.8.8`. Incluye zonas XML, filtrado dinámico de dominios, una caché con expiración local fija y una consola de administración TCP accesible solo desde el propio equipo.
 
 ---
 
 ## 1. Estructura del Proyecto
 
-El código fuente se organiza dentro del paquete `dnsserver`, respetando la separación entre la lógica central del servidor, los componentes de administración y las herramientas de pruebas de rendimiento.
+El servidor y sus componentes de administración se organizan en el paquete `dnsserver`. El cliente de pruebas de carga está en el paquete `test`.
 
 ```text
 .
@@ -15,20 +15,20 @@ El código fuente se organiza dentro del paquete `dnsserver`, respetando la sepa
 │   ├── zonas.dtd        # Document Type Definition para la validación del esquema XML
 │   └── bloqueo.txt      # Archivo plano con la lista inicial de dominios bloqueados
 ├── src/
-│   └── dnsserver/
-│       ├── Servidor.java          # Clase principal: arranque de servicios UDP y TCP
-│       ├── MensajeDns.java        # Parser y constructor binario del protocolo DNS (RFC 1035)
-│       ├── Host.java              # Modelo de datos para hosts, direcciones IP y TTL
-│       ├── Zonas.java             # Carga y gestión en memoria de zonas XML mediante DOM
-│       ├── ResolutorConsulta.java # Motor central de decisión y flujo de resolución
-│       ├── Cache.java             # Caché en memoria con control de TTL y purga periódica
-│       ├── Estadisticas.java      # Contadores de métricas de servicio con exclusión mutua
-│       ├── Bloqueo.java           # Gestor de lista negra de dominios para filtrado
-│       ├── ServidorAdmin.java     # Servicio TCP multihilo para la consola de administración
-│       ├── ClienteAdmin.java      # Cliente de línea de comandos (CLI) para administración
-│       ├── ServidorTcp.java       # Servicio DNS sobre TCP con encuadre de 2 bytes
-│       └── tools/
-│           └── CargaCliente.java  # Cliente de pruebas de carga concurrente y estrés
+│   ├── dnsserver/
+│   │   ├── Servidor.java          # Arranque de los servicios DNS y de administración
+│   │   ├── MensajeDns.java        # Lectura y construcción del subconjunto DNS implementado
+│   │   ├── Host.java              # Modelo de hosts, direcciones IP y TTL
+│   │   ├── Zonas.java             # Carga y gestión de zonas XML mediante DOM
+│   │   ├── ResolutorConsulta.java # Decisión y flujo de resolución
+│   │   ├── Cache.java             # Caché en memoria con expiración local y purga periódica
+│   │   ├── Estadisticas.java      # Contadores de consultas
+│   │   ├── Bloqueo.java           # Gestión de dominios bloqueados
+│   │   ├── ServidorAdmin.java     # Servicio TCP local de administración
+│   │   ├── ClienteAdmin.java      # Cliente de línea de comandos para administración
+│   │   └── ServidorTcp.java       # Servicio DNS sobre TCP con encuadre de 2 bytes
+│   └── test/
+│       └── CargaCliente.java     # Cliente de prueba de carga concurrente
 ├── out/                 # Directorio de salida para la compilación (.class)
 └── README.md            # Documentación técnica y memoria del proyecto
 ```
@@ -41,8 +41,8 @@ El código fuente se organiza dentro del paquete `dnsserver`, respetando la sepa
 El servidor ha sido diseñado utilizando exclusivamente las APIs nativas de Java (`java.net`, `java.io`, `java.util`, `javax.xml.parsers`). La decodificación y ensamblado de paquetes binarios DNS se realiza directamente sobre arrays de bytes (`byte[]`), aplicando operaciones a nivel de bit (máscaras y desplazamientos) para manipular la cabecera y las secciones de pregunta y respuesta.
 
 ### 2.2 Concurrencia y Sincronización
-- **Pool de Hilos Reutilizables:** Las consultas UDP y TCP entrantes son procesadas de forma asíncrona mediante pools de hilos de tamaño fijo (`ExecutorService` con `Executors.newFixedThreadPool(10)`). Esto evita la sobrecarga por creación continua de hilos y protege al servidor frente a ataques de denegación de servicio (DoS).
-- **Exclusión Mutua (`synchronized`):** El acceso a los recursos compartidos (`Estadisticas`, `Bloqueo`, `Cache`, `Zonas`) se protege mediante bloques y métodos estáticos sincronizados (`synchronized`). Esto garantiza la coherencia de datos ante accesos concurrentes de múltiples hilos.
+- **Pools de hilos:** Las consultas UDP y TCP se procesan con pools independientes de tamaño fijo (`Executors.newFixedThreadPool(10)`). Reutilizar hilos reduce el coste de crearlos para cada consulta; estos pools no limitan la longitud de su cola de tareas.
+- **Acceso concurrente:** `Estadisticas` y `Bloqueo` sincronizan sus operaciones; `Cache` utiliza un `ConcurrentHashMap`. La búsqueda de zonas en el resolutor comparte el bloqueo de la instancia `Zonas` con la recarga de configuración.
 - **Aislamiento de Datagramas UDP:** Para evitar la corrupción de memoria por condiciones de carrera entre hilos que atienden peticiones simultáneas, el paquete recibido por la toma UDP se clona en un array independiente (`Arrays.copyOf`) antes de ser entregado al hilo ejecutor.
 
 ### 2.3 Procesamiento XML y DOM
@@ -83,7 +83,7 @@ El campo de flags (bytes 2 y 3) condensa el estado del protocolo según la sigui
 
 ### 3.3 Codificación de Nombres y Compresión
 - **Etiquetas (Labels):** Los nombres de dominio no utilizan puntos ASCII como separadores en el cable binario. Se transmiten como una serie de etiquetas compuestas por un byte de longitud seguido de los bytes de texto ASCII, finalizando con un byte nulo (`0x00`).
-- **Punteros de Compresión:** Para reducir el tamaño de las respuestas, se utilizan punteros de 2 bytes cuyo primer par de bits es `11` (`0xC000`), apuntando a la posición offset de la cabecera donde el nombre ya fue escrito previamente.
+- **Punteros de compresión:** Las respuestas locales usan un puntero de dos bytes (`0xC00C`) al nombre de la pregunta, situado después de la cabecera. El parser no admite nombres comprimidos en las consultas recibidas.
 
 ### 3.4 Truncado en UDP y Encuadre en TCP
 - **Truncado UDP (512 Bytes):** Si una respuesta contiene múltiples registros A que sobrepasan los 512 bytes del límite estándar de UDP, la clase `MensajeDns` trunca la lista de respuestas a las IPs que caben exactamente en el espacio permitido, activa la bandera `TC = 1` y ajusta el contador `ANCOUNT`.
@@ -98,13 +98,13 @@ Cuando una consulta entra al servidor, la clase `ResolutorConsulta` ejecuta la s
 1. **Filtro de Bloqueo:** Se comprueba si el dominio está en la lista de bloqueo (`Bloqueo`). Si coincide, se devuelve inmediatamente la dirección nula `0.0.0.0`.
 2. **Zona Autoritativa Local:** Se busca si el dominio pertenece a alguna zona cargada desde `config/zonas.xml`. Si existe, se devuelve la respuesta con el flag `AA = 1`.
 3. **Caché Local:** Se consulta el mapa en memoria de la clase `Cache`. Si existe una entrada no expirada según su TTL, se devuelve directamente la respuesta guardada.
-4. **Reenvío Externo:** Si no está en local ni en caché, se reenvía el datagrama al servidor DNS público (Google DNS `8.8.8.8:53`). Al recibir la respuesta externa, se almacena en la caché local respetando el TTL devuelto y se entrega al cliente original.
+4. **Reenvío Externo:** Si no está en local ni en caché, se reenvía la consulta a Google DNS (`8.8.8.8:53`) usando UDP o TCP según el transporte recibido. Las respuestas `NOERROR` no truncadas se guardan durante un plazo local fijo de 60 segundos; no se ajusta el TTL de los registros almacenados al tiempo transcurrido.
 
 ---
 
-## 5. Consola TCP de Administración Remote (Puerto 5335)
+## 5. Consola TCP de administración local (puerto 5335)
 
-El servicio `ServidorAdmin` abre un puerto TCP en `127.0.0.1:5335` que permite gestionar el comportamiento del servidor en caliente mediante un protocolo basado en líneas de texto.
+El servicio `ServidorAdmin` escucha únicamente en `127.0.0.1:5335` y permite gestionar el comportamiento del servidor en caliente mediante un protocolo basado en líneas de texto. No acepta conexiones remotas desde otros equipos.
 
 | Comando | Descripción |
 | :--- | :--- |
@@ -149,7 +149,7 @@ java -cp out dnsserver.ClienteAdmin
 
 ## 7. Guía de Pruebas
 
-Esta sección detalla la secuencia exacta de ejecución de las clases de Java y las herramientas de red necesarias para verificar todas las funcionalidades del proyecto en una presentación o evaluación.
+Esta sección recoge pruebas representativas para ejecutar las clases Java y las herramientas de red durante una presentación o evaluación.
 
 ### Orden de Ejecución de Clases
 
@@ -161,7 +161,7 @@ Para realizar la batería completa de pruebas se requiere abrir **tres terminale
   ```bash
   java -cp out dnsserver.Servidor
   ```
-- Al iniciarse, realiza el parseo DOM del fichero `config/zonas.xml`, carga la lista `config/bloqueo.txt`, crea el pool multihilo (`ExecutorService` con 10 hilos), y levanta los servicios de red:
+- Al iniciarse, realiza el parseo DOM del fichero `config/zonas.xml`, carga la lista `config/bloqueo.txt`, crea pools independientes de 10 hilos para UDP y TCP, y levanta los servicios de red:
   - Servidor DNS UDP en el puerto `5300`.
   - Servidor DNS TCP en el puerto `5300`.
   - Consola de Administración TCP (`ServidorAdmin`) en el puerto `5335`.
@@ -192,7 +192,7 @@ dig @127.0.0.1 -p 5300 marca.com
 # Segunda consulta (Respuesta desde caché)
 dig @127.0.0.1 -p 5300 marca.com
 ```
-- Demuestra la resolución recursiva por reenvío hacia `8.8.8.8` cuando el dominio no es local. La segunda consulta inmediata se resuelve desde la caché en memoria (`Cache.java`) en un tiempo inferior a 1 ms.
+- Demuestra el reenvío hacia `8.8.8.8` cuando el dominio no es local. En la salida del servidor, la primera consulta debe aparecer con origen `REENVÍO` y la segunda con origen `CACHÉ`; la latencia depende del equipo y de la red.
 
 **Prueba 3.3: Truncado en UDP y Conmutación a TCP**
 ```bash
@@ -208,7 +208,7 @@ dig @127.0.0.1 -p 5300 cluster.local +tcp
 En la Terminal 2 (`ClienteAdmin`):
 ```text
 admin> BLOCK marca.com
-200 OK: Dominio 'marca.com' añadido a la lista de bloqueo
+200 OK: Dominio marca.com bloqueado
 ```
 En la Terminal 3 (`dig`):
 ```bash
@@ -216,13 +216,12 @@ dig @127.0.0.1 -p 5300 marca.com
 ```
 - Demuestra la interacción entre la consola TCP y el resolutor. Al aplicar `BLOCK`, las consultas posteriores a `marca.com` son interceptadas por `Bloqueo.java` respondiendo inmediatamente con la IP `0.0.0.0`. En la Terminal 2 se puede ejecutar `UNBLOCK marca.com` para restaurar la resolución habitual.
 
-#### Paso 4: Prueba de Estrés y Concurrencia Multihilo
-- **Clase a ejecutar:** `dnsserver.tools.CargaCliente` (`src/dnsserver/tools/CargaCliente.java`)
+#### Paso 4: Prueba de carga y concurrencia
+- **Clase a ejecutar:** `test.CargaCliente` (`src/test/CargaCliente.java`)
 - **Comando:**
   ```bash
-  java -cp out dnsserver.tools.CargaCliente
+  java -cp out test.CargaCliente
   ```
-- `CargaCliente.java` es la clase de pruebas de rendimiento desarrollada en el paquete `tools`. Lanza 20 hilos concurrentes que envían simultáneamente 200 consultas UDP coordinadas mediante un cerrojo de sincronización `CountDownLatch`. Permite evaluar el comportamiento del pool de hilos del servidor (`ExecutorService`) y comprobar que la exclusión mutua mediante `synchronized` mantiene la consistencia de los contadores en `Estadisticas.java`, verificándose el invariante:
-  `Total Peticiones = Zonas + Caché + Reenviadas + Bloqueadas + Errores`
+- `CargaCliente` inicia 20 hilos mediante un `CountDownLatch`; cada hilo envía 10 consultas UDP, esperando la respuesta de cada una antes de enviar la siguiente. La prueba cuenta como correcta una respuesta si coincide su ID; no valida su contenido ni comprueba automáticamente las estadísticas del servidor.
 
 ---
