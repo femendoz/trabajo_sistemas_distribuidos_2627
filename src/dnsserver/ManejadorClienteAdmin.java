@@ -108,6 +108,7 @@ public class ManejadorClienteAdmin implements Runnable {
 					} catch (Exception e) {
 						salida.println("500 ERROR al cargar el fichero de zonas xml. " + e.getMessage());
 					}
+					break;
 				}
 				default:
 					salida.println("404 ERROR: Comando desconocido. Para obtener ayuda, escribe HELP");
