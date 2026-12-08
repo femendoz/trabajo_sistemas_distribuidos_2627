@@ -6,7 +6,6 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.Socket;
-import java.nio.BufferOverflowException;
 import java.nio.charset.StandardCharsets;
 
 public class ClienteAdmin {
@@ -56,6 +55,8 @@ public class ClienteAdmin {
 
 				// Leemos la respuesta del servidor
 				String respuesta;
+				// Las respuestas pueden ocupar varias líneas. Los códigos finales indican que
+				// el servidor ha terminado la resupuesta.
 				while ((respuesta = entrada.readLine()) != null) {
 					if (respuesta.equals("OK") || respuesta.startsWith("200") || respuesta.startsWith("220")
 							|| respuesta.startsWith("400") || respuesta.startsWith("401") || respuesta.startsWith("404")

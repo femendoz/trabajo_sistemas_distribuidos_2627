@@ -42,6 +42,7 @@ public class Bloqueo {
 
 	}
 
+	// Considera bloqueado tanto el dominio exacto como sus subdominios.
 	public synchronized boolean estaBloqueado(String nombre) {
 		if (nombre == null) {
 			return false;

@@ -1,7 +1,6 @@
 package test;
 
 import java.io.ByteArrayOutputStream;
-import java.io.DataOutput;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.DatagramPacket;
@@ -63,6 +62,9 @@ public class CargaCliente {
 								socket.receive(paqueteRecibido);
 
 								int idRecibido = ((bufferRespuesta[0] & 0xFF) * 256) + (bufferRespuesta[1] & 0xFF);
+
+								// Esta prueba considera correcta una respuesta si coincide el ID. No valida el
+								// contenido ni la resolución DNS.
 								if (idRecibido == idConsulta) {
 									incrementarCorrectas();
 								} else

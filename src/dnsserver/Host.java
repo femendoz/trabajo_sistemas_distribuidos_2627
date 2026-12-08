@@ -1,5 +1,6 @@
 package dnsserver;
 
+//Representa un host de una zona: nombre, TTL y direcciones IPv4, almacenadas como cuatro octetos cada una.
 public class Host {
 
 	private final String nombre;

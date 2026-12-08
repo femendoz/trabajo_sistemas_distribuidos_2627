@@ -24,6 +24,7 @@ public class Cache {
 		this.mapaCache = new ConcurrentHashMap<String, EntradaCache>();
 	}
 
+	// La identidad de una entrada depende del nombre, el tipo y la clase DNS.
 	private String crearClave(String nombre, int tipo, int clase) {
 		return nombre.toLowerCase() + ":" + tipo + ":" + clase;
 	}
@@ -41,6 +42,8 @@ public class Cache {
 		return null;
 	}
 
+	// Solo se almacenan respuestas NOERROR completas; las respuestas truncadas no
+	// se guardan para evitar tener en caché resultados incompletos.
 	public void guardar(String nombre, int tipo, int clase, byte[] respuestaExterna) {
 		if (respuestaExterna == null || respuestaExterna.length < 12) {
 			return;

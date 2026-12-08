@@ -44,6 +44,8 @@ public class ManejadorClienteAdmin implements Runnable {
 				} else
 					argumento = "";
 
+				// Cada línea recibida representa un comando. Las respuestas pueden ser
+				// multilínea y terminan con un código que el cliente reconoce.
 				switch (comando) {
 				case "QUIT": {
 					salida.println("220 FIN");

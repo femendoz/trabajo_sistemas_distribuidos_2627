@@ -1,5 +1,6 @@
 package dnsserver;
 
+//Los contadores se comparten entre los hilos que procesan consultas
 public class Estadisticas {
 
 	private int totalConsultas, consultasZona, consultasCache, consultasReenviadas, consultasBloqueadas, consultasError;

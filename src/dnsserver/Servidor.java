@@ -53,22 +53,27 @@ public class Servidor {
 		Thread hiloAdmin = new Thread(servidorAdmin, "HiloServidorAdminTcp");
 		hiloAdmin.start();
 
-		// Creamos pool de hilos para procesamiento condurrente de consultas UDP
-		ExecutorService pool = Executors.newFixedThreadPool(NUM_HILOS);
+		// Creamos pool de hilos para procesamiento condurrente de consultas UDP y otro
+		// para TCP
+		// UDP y TCP usan pools independientes para que la carga de uno no consuma los hilos destinados al otro.
+		ExecutorService poolUDP = Executors.newFixedThreadPool(NUM_HILOS);
+
+		ExecutorService poolTCP = Executors.newFixedThreadPool(NUM_HILOS);
 
 		// Lanzamos el servidor TCP
-		ServidorTcp servidorTcp = new ServidorTcp(resolutorConsulta, pool);
+		ServidorTcp servidorTcp = new ServidorTcp(resolutorConsulta, poolTCP);
 		Thread hiloTcp = new Thread(servidorTcp, "Hilo-ServidorDnsTcp");
 		hiloTcp.start();
 
 		try (DatagramSocket datagramSocket = new DatagramSocket(PUERTO)) {
 			System.out.println("Servidor DNS UDP escuchando en el puerto " + PUERTO + " (" + NUM_HILOS + " hilos)");
-			atenderPeticionesConcurrentemente(datagramSocket, resolutorConsulta, pool);
+			atenderPeticionesConcurrentemente(datagramSocket, resolutorConsulta, poolUDP);
 		} catch (SocketException e) {
 			System.out.println("ERROR al abrir el puerto " + PUERTO);
 			System.out.println(e.getMessage());
 		} finally {
-			pool.shutdown();
+			poolUDP.shutdown();
+			poolTCP.shutdown();
 		}
 	}
 

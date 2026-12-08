@@ -59,6 +59,7 @@ public class Zonas {
 	private Document parsear(File fichero) {
 		try {
 			DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+			dbf.setValidating(true);
 			DocumentBuilder db = dbf.newDocumentBuilder();
 			return db.parse(fichero);
 		} catch (ParserConfigurationException e) {
@@ -183,6 +184,8 @@ public class Zonas {
 		return zonas;
 	}
 
+	// La recarga se prepara en colecciones temporales y solo sustituye las actuales
+	// después de validar todo el XML; así se evita una carga parcial.
 	public synchronized void recargarZonas(File fichero) {
 		Document doc = parsear(fichero);
 		Element raiz = doc.getDocumentElement();
@@ -217,6 +220,6 @@ public class Zonas {
 
 		hosts = nuevosHosts;
 		this.dominios = nuevosDominios;
-		System.out.println("[REGARGA ZONAS] Zonas recargadas desde " + fichero.getPath());
+		System.out.println("[RECARGA ZONAS] Zonas recargadas desde " + fichero.getPath());
 	}
 }

@@ -180,6 +180,8 @@ public class MensajeDns {
 		}
 	}
 
+	// Se reconstruyen los flags de respuesta: QR y RA, RD si lo pidió el cliente,
+	// AA cuando la respuesta es "nuestra" y el código de resultado indicado.
 	private byte[] construirBaseRespuesta(byte[] datosConsulta, int bytesExtra, boolean autoridad, int codigo) {
 		// Copiamos los bytes solo hasta el final de la pregunta
 		// Si la consulta tae un registro EDNS, so lo copiamos -> Tenemos que poner el
@@ -216,6 +218,8 @@ public class MensajeDns {
 
 	// Para construir una respuesta con un registro de tipo A. Apunta a la IP
 	// indicada
+	// En UDP se limita el paquete a 512 bytes -> solo se incluyen registros A
+	// completos y se activa TC si no caben todos.
 	public byte[] construirRespuestaA(byte[] datosConsulta, byte[][] ips, int ttl, boolean autoridad, boolean esTcp) {
 
 		int ipsAIncluir = ips.length;

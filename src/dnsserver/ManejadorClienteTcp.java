@@ -21,8 +21,12 @@ public class ManejadorClienteTcp implements Runnable {
 	public void run() {
 		try (DataInputStream entrada = new DataInputStream(socket.getInputStream());
 				DataOutputStream salida = new DataOutputStream(socket.getOutputStream())) {
+			// El timeout limita cuánto puede quedar bloqueada una lectura esperando datos
+			// del cliente.
 			socket.setSoTimeout(TIMEOUT_INACTIVIDAD_MS);
 
+			// DNS sobre TCP antepone a cada mensaje su longitud en dos bytes. Una conexión
+			// puede transportar varias consultas consecutivas.
 			while (!socket.isClosed()) {
 				int longMensaje;
 				try {

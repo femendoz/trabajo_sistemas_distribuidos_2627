@@ -35,6 +35,8 @@ public class ResolutorConsulta {
 		this.bloqueo = bloqueo;
 	}
 
+	// Orden de resolución: bloqueo, zonas locales, caché y, por último, reenvío al
+	// DNS externo.
 	public byte[] resolver(byte[] datos, int longitud, boolean esTcp) {
 		MensajeDns mensaje;
 		estadisticas.incrementarTotal();
@@ -67,7 +69,8 @@ public class ResolutorConsulta {
 		}
 
 		// Buscamos en las zonas propias
-
+		// Se comparte este bloqueo con la recarga para que la consulta no pueva obtener
+		// las zonas mientras se están sustituyendo.
 		synchronized (zonas) {
 			Host host = zonas.buscar(mensaje.getNombre());
 			if (host != null) {
@@ -78,9 +81,12 @@ public class ResolutorConsulta {
 					return mensaje.construirRespuestaA(datos, host.getIps(), host.getTtl(), true, esTcp);
 				} else
 					return mensaje.construirRespuestaVacia(datos, MensajeDns.RCOD_NOERROR, true); // Si el nombre existe
-																									// pero no tiene ningún
-																									// registro de ese tipo
-																									// (por ejemplo de tipo
+																									// pero no tiene
+																									// ningún
+																									// registro de ese
+																									// tipo
+																									// (por ejemplo de
+																									// tipo
 																									// AAAA)
 			}
 
@@ -159,9 +165,9 @@ public class ResolutorConsulta {
 	public synchronized Bloqueo getBloqueo() {
 		return bloqueo;
 	}
-	
+
 	private byte[] reenviar(MensajeDns mensaje, byte[] datos, boolean esTcp) {
-		if(esTcp) {
+		if (esTcp) {
 			return reenviarPorTCP(mensaje, datos);
 		}
 		return reenviarPorUDP(mensaje, datos);
@@ -169,30 +175,29 @@ public class ResolutorConsulta {
 
 	private byte[] reenviarPorTCP(MensajeDns mensaje, byte[] datos) {
 		byte[] consulta = mensaje.construirConsultaParaReenvio(datos);
-		
-		try(Socket socket = new Socket()) {
+
+		try (Socket socket = new Socket()) {
 			socket.connect(dnsExterno, TIEMPO_MAX_EXTERNO_MS);
 			socket.setSoTimeout(TIEMPO_MAX_EXTERNO_MS);
-			
-			try(
-					DataInputStream entrada = new DataInputStream(socket.getInputStream());
-					DataOutputStream salida = new DataOutputStream(socket.getOutputStream())){
+
+			try (DataInputStream entrada = new DataInputStream(socket.getInputStream());
+					DataOutputStream salida = new DataOutputStream(socket.getOutputStream())) {
 				salida.writeShort(consulta.length);
 				salida.write(consulta);
 				salida.flush();
-				
+
 				int longitud = entrada.readUnsignedShort();
-				if(longitud < 12) {
+				if (longitud < 12) {
 					return null;
 				}
-				
+
 				byte[] respuesta = new byte[longitud];
 				entrada.readFully(respuesta);
-				
-				if(!mensaje.mismoId(respuesta)) {
+
+				if (!mensaje.mismoId(respuesta)) {
 					return null;
 				}
-				
+
 				return respuesta;
 			}
 		} catch (IOException e) {
@@ -201,26 +206,3 @@ public class ResolutorConsulta {
 		}
 	}
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
