@@ -40,7 +40,7 @@ public class ManejadorClienteTcp implements Runnable {
 				entrada.readFully(bufferConsulta);
 
 				// Resolvemos la consulta
-				byte[] respuesta = resolutor.resolver(bufferConsulta, bufferConsulta.length);
+				byte[] respuesta = resolutor.resolver(bufferConsulta, bufferConsulta.length, true);
 
 				// Emviamos la respuesta
 				if (respuesta != null) {

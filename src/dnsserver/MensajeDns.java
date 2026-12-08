@@ -216,13 +216,13 @@ public class MensajeDns {
 
 	// Para construir una respuesta con un registro de tipo A. Apunta a la IP
 	// indicada
-	public byte[] construirRespuestaA(byte[] datosConsulta, byte[][] ips, int ttl, boolean autoridad) {
+	public byte[] construirRespuestaA(byte[] datosConsulta, byte[][] ips, int ttl, boolean autoridad, boolean esTcp) {
 
 		int ipsAIncluir = ips.length;
 		boolean truncado = false;
 
 		// Si el tamaño es suprerior a 512 bytes -> activamos bit truncado (TC)
-		if (finPregunta + ips.length * LONG_REGISTRO_A > 512) {
+		if (!esTcp && finPregunta + ips.length * LONG_REGISTRO_A > 512) {
 			truncado = true;
 			// Veamos cuantas Ips completas caben en los 512 bytes
 			ipsAIncluir = (512 - finPregunta) / LONG_REGISTRO_A;

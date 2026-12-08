@@ -32,7 +32,7 @@ public class ResolutorConsulta {
 		this.bloqueo = bloqueo;
 	}
 
-	public byte[] resolver(byte[] datos, int longitud) {
+	public byte[] resolver(byte[] datos, int longitud, boolean esTcp) {
 		MensajeDns mensaje;
 		estadisticas.incrementarTotal();
 		try {
@@ -58,7 +58,7 @@ public class ResolutorConsulta {
 			estadisticas.incrementarBloqueadas();
 
 			if (mensaje.getTipo() == MensajeDns.TIPO_A) {
-				return mensaje.construirRespuestaA(datos, IP_BLOQUEADA, 60, false);
+				return mensaje.construirRespuestaA(datos, IP_BLOQUEADA, 60, false, esTcp);
 			} else
 				return mensaje.construirRespuestaVacia(datos, MensajeDns.RCOD_NOERROR, false);
 		}
@@ -71,7 +71,7 @@ public class ResolutorConsulta {
 			estadisticas.incrementarZona();
 
 			if (mensaje.getTipo() == MensajeDns.TIPO_A) {
-				return mensaje.construirRespuestaA(datos, host.getIps(), host.getTtl(), true);
+				return mensaje.construirRespuestaA(datos, host.getIps(), host.getTtl(), true, esTcp);
 			} else
 				return mensaje.construirRespuestaVacia(datos, MensajeDns.RCOD_NOERROR, true); // Si el nombre existe
 																								// pero no tiene ningún

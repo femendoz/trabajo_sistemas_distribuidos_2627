@@ -62,7 +62,7 @@ public class Servidor {
 		hiloTcp.start();
 
 		try (DatagramSocket datagramSocket = new DatagramSocket(PUERTO)) {
-			System.out.println("Servidor escuchando en el puerto " + PUERTO);
+			System.out.println("Servidor DNS UDP escuchando en el puerto " + PUERTO + " (" + NUM_HILOS + " hilos)");
 			atenderPeticionesConcurrentemente(datagramSocket, resolutorConsulta, pool);
 		} catch (SocketException e) {
 			System.out.println("ERROR al abrir el puerto " + PUERTO);
@@ -88,7 +88,7 @@ public class Servidor {
 
 				pool.execute(new Runnable() {
 					public void run() {
-						byte[] respuesta = resolutor.resolver(datosPeticion, datosPeticion.length);
+						byte[] respuesta = resolutor.resolver(datosPeticion, datosPeticion.length, false);
 
 						if (respuesta != null) {
 							try {
