@@ -1,9 +1,12 @@
 package dnsserver;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.SocketException;
 import java.util.Arrays;
 
@@ -65,25 +68,27 @@ public class ResolutorConsulta {
 
 		// Buscamos en las zonas propias
 
-		Host host = zonas.buscar(mensaje.getNombre());
-		if (host != null) {
-			System.out.println("[ORIGEN: ZONA] Respuesta local para: " + mensaje.getNombre());
-			estadisticas.incrementarZona();
+		synchronized (zonas) {
+			Host host = zonas.buscar(mensaje.getNombre());
+			if (host != null) {
+				System.out.println("[ORIGEN: ZONA] Respuesta local para: " + mensaje.getNombre());
+				estadisticas.incrementarZona();
 
-			if (mensaje.getTipo() == MensajeDns.TIPO_A) {
-				return mensaje.construirRespuestaA(datos, host.getIps(), host.getTtl(), true, esTcp);
-			} else
-				return mensaje.construirRespuestaVacia(datos, MensajeDns.RCOD_NOERROR, true); // Si el nombre existe
-																								// pero no tiene ningún
-																								// registro de ese tipo
-																								// (por ejemplo de tipo
-																								// AAAA)
-		}
+				if (mensaje.getTipo() == MensajeDns.TIPO_A) {
+					return mensaje.construirRespuestaA(datos, host.getIps(), host.getTtl(), true, esTcp);
+				} else
+					return mensaje.construirRespuestaVacia(datos, MensajeDns.RCOD_NOERROR, true); // Si el nombre existe
+																									// pero no tiene ningún
+																									// registro de ese tipo
+																									// (por ejemplo de tipo
+																									// AAAA)
+			}
 
-		if (zonas.perteneceAZona(mensaje.getNombre())) { // Es una de nuestras zonas, pero no existe ese nombre
-			System.out.println("[ORIGEN: ZONA] En la zona local no exsiste el nombre: " + mensaje.getNombre());
-			estadisticas.incrementarZona();
-			return mensaje.construirRespuestaVacia(datos, MensajeDns.RCOD_NXDOMAIN, true);
+			if (zonas.perteneceAZona(mensaje.getNombre())) { // Es una de nuestras zonas, pero no existe ese nombre
+				System.out.println("[ORIGEN: ZONA] En la zona local no exsiste el nombre: " + mensaje.getNombre());
+				estadisticas.incrementarZona();
+				return mensaje.construirRespuestaVacia(datos, MensajeDns.RCOD_NXDOMAIN, true);
+			}
 		}
 
 		// Caché local
@@ -97,7 +102,7 @@ public class ResolutorConsulta {
 
 		// Ahora hacemos el reenvio al dns externo
 
-		byte[] respuestaExterna = reenviar(mensaje, datos);
+		byte[] respuestaExterna = reenviar(mensaje, datos, esTcp);
 		if (respuestaExterna == null) {
 			System.out.println("[ORIGEN: REENVÍO] ERROR, el dns externo no responde");
 			estadisticas.incrementarError();
@@ -110,7 +115,7 @@ public class ResolutorConsulta {
 		}
 	}
 
-	private byte[] reenviar(MensajeDns mensaje, byte[] datos) {
+	private byte[] reenviarPorUDP(MensajeDns mensaje, byte[] datos) {
 		byte[] consulta = mensaje.construirConsultaParaReenvio(datos);
 
 		try (DatagramSocket socket = new DatagramSocket()) {
@@ -154,4 +159,68 @@ public class ResolutorConsulta {
 	public synchronized Bloqueo getBloqueo() {
 		return bloqueo;
 	}
+	
+	private byte[] reenviar(MensajeDns mensaje, byte[] datos, boolean esTcp) {
+		if(esTcp) {
+			return reenviarPorTCP(mensaje, datos);
+		}
+		return reenviarPorUDP(mensaje, datos);
+	}
+
+	private byte[] reenviarPorTCP(MensajeDns mensaje, byte[] datos) {
+		byte[] consulta = mensaje.construirConsultaParaReenvio(datos);
+		
+		try(Socket socket = new Socket()) {
+			socket.connect(dnsExterno, TIEMPO_MAX_EXTERNO_MS);
+			socket.setSoTimeout(TIEMPO_MAX_EXTERNO_MS);
+			
+			try(
+					DataInputStream entrada = new DataInputStream(socket.getInputStream());
+					DataOutputStream salida = new DataOutputStream(socket.getOutputStream())){
+				salida.writeShort(consulta.length);
+				salida.write(consulta);
+				salida.flush();
+				
+				int longitud = entrada.readUnsignedShort();
+				if(longitud < 12) {
+					return null;
+				}
+				
+				byte[] respuesta = new byte[longitud];
+				entrada.readFully(respuesta);
+				
+				if(!mensaje.mismoId(respuesta)) {
+					return null;
+				}
+				
+				return respuesta;
+			}
+		} catch (IOException e) {
+			System.out.println("ERROR al reenviar por TCP al servidor DNS externo. " + e.getMessage());
+			return null;
+		}
+	}
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

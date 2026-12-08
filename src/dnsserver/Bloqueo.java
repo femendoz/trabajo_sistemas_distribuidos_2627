@@ -42,7 +42,7 @@ public class Bloqueo {
 
 	}
 
-	public boolean estaBloqueado(String nombre) {
+	public synchronized boolean estaBloqueado(String nombre) {
 		if (nombre == null) {
 			return false;
 		}

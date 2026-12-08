@@ -20,7 +20,7 @@ import org.xml.sax.SAXException;
 public class Zonas {
 
 	private int TTL_POR_DEFECTO = 60;
-	private static Map<String, Host> hosts = new HashMap<String, Host>();
+	private Map<String, Host> hosts = new HashMap<String, Host>();
 	private List<String> dominios = new ArrayList<String>();
 
 	public Zonas(File fichero) {
