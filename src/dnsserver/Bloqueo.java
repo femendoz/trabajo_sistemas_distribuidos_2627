@@ -60,5 +60,28 @@ public class Bloqueo {
 	public synchronized List<String> getDominiosBloqueados() {
 		return dominiosBloqueados;
 	}
+	
+	// Devuelve true si el dominio pasado como parámetro es no vacío y no está ya bloqueado, entonces lo bloquea. False en otro caso
+	public synchronized boolean bloquear(String dominio) {
+		if(dominio == null || dominio.trim().isEmpty()) {
+			return false;
+		}
+		
+		String dominioNormalizado = dominio.trim().toLowerCase();
+		if(!dominiosBloqueados.contains(dominioNormalizado)) {
+			dominiosBloqueados.add(dominioNormalizado);
+			return true;
+		}
+		
+		return false;
+	}
+	
+	public synchronized boolean desbloquear(String dominio) {
+		if(dominio == null || dominio.trim().isEmpty()) {
+			return false;
+		}
+		String dominioNormalizado = dominio.trim().toLowerCase();
+		return dominiosBloqueados.remove(dominioNormalizado);
+	}
 
 }

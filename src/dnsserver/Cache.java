@@ -82,5 +82,9 @@ public class Cache {
 	public void cerrar() {
 		timerPurga.cancel();
 	}
-
+	
+	public void vaciar() {
+		mapaCache.clear();
+		System.out.println("[CACHÉ] Caché vaciada.");
+	}
 }

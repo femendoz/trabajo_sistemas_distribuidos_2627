@@ -47,6 +47,11 @@ public class Servidor {
 		Estadisticas estadisticas = new Estadisticas();
 		ResolutorConsulta resolutorConsulta = new ResolutorConsulta(zonas, new InetSocketAddress(DNS_EXTERNO, PUERTO_DNS_EXTERNO), estadisticas, bloqueo);
 		
+		// Lanzamos el servidor de administración TCP
+		ServidorAdmin servidorAdmin = new ServidorAdmin(resolutorConsulta, FICHERO_ZONAS);
+		Thread hiloAdmin = new Thread(servidorAdmin, "HiloServidorAdminTcp");
+		hiloAdmin.start();
+		
 		// Creamos pool de hilos para procesamiento condurrente de consultas UDP
 		ExecutorService pool = Executors.newFixedThreadPool(LONG_MAX_UDP);
 		

@@ -134,4 +134,16 @@ public class ResolutorConsulta {
 	public Estadisticas getEstadisticas(){
 		return this.estadisticas;
 	}
+
+	public synchronized Zonas getZonas() {
+		return zonas;
+	}
+
+	public synchronized Cache getCache() {
+		return cache;
+	}
+
+	public synchronized Bloqueo getBloqueo() {
+		return bloqueo;
+	}
 }
